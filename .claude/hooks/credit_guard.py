@@ -24,6 +24,7 @@ FREE = re.compile(
     r"|gpu_(my|explore|list_\w+|job_status|job_quote|job_cancel|rental_stop|rental_logs)"
     r"|video_analysis_(jobs|status)|create_folder|create_project)$")
 PRICED = re.compile(r"^generate_(image|video|audio)(_batch)?$")
+DEFAULT_VIDEO = "muse_video_2_0"  # Muse Video 2.0, решение Татьяны
 BANNED = re.compile(r"^sync(_|$)", re.I)                                   # запрещена полностью
 NO_TALKING = re.compile(r"seedance|^wan|_wan|kling|minimax|hailuo", re.I)  # запрещены для говорящих сцен
 IGNORED = {"context", "folder_id", "run_id", "preset_session_id", "drama_ads_id", "get_cost"}
@@ -89,7 +90,8 @@ def pre(tool, inp):
     for p in gens:
         model, h = str(p.get("model") or "auto"), digest(p)
         if model == "auto":
-            decide("deny", "Модель не названа: «auto» выбирает её сам сервис. Укажи точную утверждённую модель.")
+            hint = f"По умолчанию для видео: {DEFAULT_VIDEO}." if "video" in tool else "Укажи точную утверждённую модель."
+            decide("deny", "Модель не названа: «auto» выбирает её сам сервис (для видео это Seedance). " + hint)
         if BANNED.search(model):
             decide("deny", f"Модель {model} запрещена. Другую модель предложи Татьяне с ценой.")
         talking = any("audio" in str(m.get("role", "")) for m in p.get("medias") or [] if isinstance(m, dict))

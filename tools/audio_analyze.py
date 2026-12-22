@@ -22,9 +22,11 @@ print("== Уровень:", "; ".join(lv))
 wav = os.path.join(tempfile.mkdtemp(), "a.wav")
 sh(["ffmpeg","-y","-v","error","-i",a.video,"-vn","-ac","1","-ar","16000",wav])
 
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")  # xet-хосты закрыты сетью, обычная загрузка работает
+import librosa  # звук читаем им: новая PyAV несовместима с decode_audio из faster-whisper
 from faster_whisper import WhisperModel
 m = WhisperModel(a.model, device="cpu", compute_type="int8")
-segs, info = m.transcribe(wav, language="ru", vad_filter=True, word_timestamps=False)
+segs, info = m.transcribe(librosa.load(wav, sr=16000)[0], language="ru", vad_filter=True, word_timestamps=False)
 print(f"== Расшифровка (язык={info.language}, p={info.language_probability:.2f}):")
 for s in segs:
     print(f"[{s.start:6.2f} – {s.end:6.2f}] {s.text.strip()}")
