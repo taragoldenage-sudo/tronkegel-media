@@ -3,6 +3,8 @@ import json, os, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+GUARD = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / ".claude/hooks/credit_guard.py")
+sys.stdout.reconfigure(encoding="utf-8")
 tmp = Path(tempfile.mkdtemp())
 env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "REELS_STATE_DIR": str(tmp / "s"), "REELS_LEDGER": str(tmp / "l.jsonl")}
 J1, J2, MEDIA = ("%s1111111-1111-4111-8111-111111111111" % c for c in "abc")
@@ -11,7 +13,7 @@ bad = 0
 
 def call(event, tool="", inp=None, raw=None, **kw):
     body = raw or json.dumps({"hook_event_name": event, "tool_name": f"mcp__Higgsfield__{tool}", "tool_input": inp or {}, **kw})
-    r = subprocess.run([sys.executable, str(ROOT / ".claude/hooks/credit_guard.py")], input=body, capture_output=True, text=True, env=env)
+    r = subprocess.run([sys.executable, GUARD], input=body, capture_output=True, text=True, encoding="utf-8", env=env)
     if r.returncode: return "deny" if r.returncode == 2 else f"exit{r.returncode}", r.stderr
     o = json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else None
     return (o["permissionDecision"], o["permissionDecisionReason"]) if o else ("pass", "")
@@ -49,8 +51,8 @@ t("пакет: дубль внутри", "deny", pre("generate_video_batch", bat
 t("пакет: ref внутри", "deny", pre("generate_video_batch", batch(P, {"ref": "quote:x"})))
 call("PostToolUse", "generate_video", {"params": P}, tool_response={"results": [{"id": J1}]})
 t("повтор выполненного", "deny", pre("generate_video", {"params": P}), J1)
-h = json.loads((tmp / "l.jsonl").read_text().splitlines()[0])["hash"]
-subprocess.run([sys.executable, str(ROOT / "tools/reels/journal.py"), "allow-repeat", h], env=env, capture_output=True)
+h = json.loads((tmp / "l.jsonl").read_text(encoding="utf-8").splitlines()[0])["hash"]
+subprocess.run([sys.executable, GUARD, "allow-repeat", h], env=env, capture_output=True)
 t("разрешённый повтор: спросить", "ask", pre("generate_video", {"params": P}), "ПОВТОР")
 call("PostToolUse", "generate_video", {"params": P}, tool_response={"results": [{"id": J2}]})
 t("разрешение одноразовое", "deny", pre("generate_video", {"params": P}))
@@ -62,5 +64,5 @@ say("а что там с роликом"); t("«стоп» держится", "d
 say("Продолжай"); t("после «продолжай»", "ask", pre("upscale_video"))
 say("стопроцентно подходит"); t("«стопроцентно» не стоп", "ask", pre("upscale_video"))
 t("битый ввод = запрет", "deny", call("", raw="{не json"))
-(tmp / "l.jsonl").write_text("{битая строка\n"); t("битый журнал = запрет", "deny", pre("generate_video", {"params": Q}))
+(tmp / "l.jsonl").write_text("{битая строка\n", encoding="utf-8"); t("битый журнал = запрет", "deny", pre("generate_video", {"params": Q}))
 print("ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ" if not bad else f"ОШИБОК: {bad}"); sys.exit(bool(bad))

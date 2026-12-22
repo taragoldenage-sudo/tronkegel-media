@@ -7,9 +7,9 @@
 import hashlib, json, os, re, sys, time
 from pathlib import Path
 
-ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
+ROOT = Path(__file__).resolve().parents[2]
 STATE = Path(os.environ.get("REELS_STATE_DIR") or ROOT / ".claude/state")
-LEDGER = Path(os.environ.get("REELS_LEDGER") or ROOT / "reels/ledger.jsonl")
+LEDGER = Path(os.environ.get("REELS_LEDGER") or ROOT / ("reels" if (ROOT / "reels").is_dir() else "logs") / "ledger.jsonl")
 STOP = STATE / "STOP"
 ESTIMATE_TTL = 24 * 3600
 
@@ -104,7 +104,7 @@ def pre(tool, inp):
         if prev and prev["status"] == "done":
             if not (STATE / "allow_repeat" / h).exists():
                 decide("deny", f"Такая генерация уже выполнена ({prev['time']}, {', '.join(prev['jobs'])}). Возьми готовый результат. "
-                               f"Второй дубль только по прямой просьбе Татьяны: python3 tools/reels/journal.py allow-repeat {h}")
+                               f"Второй дубль только по прямой просьбе Татьяны: python \"{Path(__file__).resolve()}\" allow-repeat {h}")
             warn.append("ПОВТОР уже оплаченной генерации")
         elif prev:
             warn.append(f"такой запуск уже был {prev['time']}, итог неизвестен: сначала сверить show_generations")
@@ -150,7 +150,7 @@ def prompt(text):
 
 
 def main():
-    d = json.load(sys.stdin); event = d["hook_event_name"]
+    d = json.loads(sys.stdin.buffer.read().decode("utf-8")); event = d["hook_event_name"]
     if event == "UserPromptSubmit": return prompt(d.get("prompt") or "")
     tool, inp = d["tool_name"].split("__")[-1], d.get("tool_input") or {}
     if event == "PreToolUse": pre(tool, inp)
@@ -159,6 +159,10 @@ def main():
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr): stream.reconfigure(encoding="utf-8")  # Windows
+    if len(sys.argv) == 3 and sys.argv[1] == "allow-repeat" and re.fullmatch(r"[0-9a-f]{16}", sys.argv[2]):
+        f = STATE / "allow_repeat" / sys.argv[2]; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
+        print("Разрешён один повтор. Подтверждение перед запуском всё равно появится."); sys.exit()
     try: main()
     except Exception as e:  # любая поломка = запрет, а не пропуск
         print(f"Защита кредитов не сработала, вызов заблокирован: {e!r}", file=sys.stderr); sys.exit(2)
