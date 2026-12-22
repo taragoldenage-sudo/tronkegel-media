@@ -14,4 +14,5 @@ else
     -filter_complex "[1:a]apad,loudnorm=I=-16:TP=-1.5,alimiter=limit=0.84:level=false[a];[0:v]subtitles='$SRT':force_style='$STYLE'[v]" \
     -map "[v]" -map "[a]" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k "$OUT"
 fi
+python3 "$(dirname "$0")/../reels/qc.py" --aspect any "$OUT"  # ошибка проверки останавливает сборку
 echo "Готово: $OUT ($D c)"

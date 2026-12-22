@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(higgsfield *)",
+      "mcp__Higgsfield__generate_*"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__.*([Hh]iggsfield|[Bb]uzzy).*__.+",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/credit_guard.py"], "timeout": 20, "onFailure": "block" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__.*([Hh]iggsfield|[Bb]uzzy).*__.+",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/credit_guard.py"], "timeout": 20 }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "^mcp__.*([Hh]iggsfield|[Bb]uzzy).*__.+",
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/credit_guard.py"], "timeout": 20 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/credit_guard.py"], "timeout": 20 }
+        ]
+      }
+    ]
+  }
+}
